@@ -54,7 +54,7 @@ workflow a la rama por defecto. Después abre un PR interno de prueba y
 comprueba el resumen y el JSON. Activa la regla de check obligatorio después
 de validar ese PR y decidir cómo se aceptarán contribuciones desde forks.
 
-## Piloto manual de Gemini
+## Configurar Gemini
 
 El workflow CodeGuardian Gemini Pilot revisa hasta 20 archivos cambiados y
 24 KB de diff Python de un PR interno abierto. La inferencia es independiente
@@ -64,7 +64,7 @@ vista previa. El diff se envía a la API de Gemini.
 Para activarlo, incorpora codex-review.md y su lock generado a main.
 En Settings → Secrets and variables → Actions crea GEMINI_API_KEY con una
 clave de un proyecto Free Tier de Google AI Studio con acceso a gemini-3.5-flash-lite.
-Después ve a Actions → CodeGuardian Gemini Pilot → Run workflow, elige main
+Para un reintento manual, ve a Actions → CodeGuardian Gemini Pilot → Run workflow, elige main
 y proporciona el número de un PR interno de prueba que siga abierto.
 
 Usa datos sintéticos en la primera ejecución. Comprueba que el resultado
@@ -88,3 +88,34 @@ Run workflow sigue disponible para reintentar desde main.
 Cuando cambia el commit del PR, el comentario previo se marca como obsoleto.
 Si Gemini completa la revisión del nuevo commit, actualiza ese comentario
 con el nuevo SHA y los hallazgos. El check técnico sigue siendo independiente.
+
+## Usar CodeGuardian en otro repositorio Python
+
+El check técnico y Gemini se instalan por separado. Empieza por el check
+técnico en un repositorio donde puedas ejecutar las pruebas del PR con
+dependencias de desarrollo y sin credenciales de producción.
+
+1. Copia el workflow técnico de .github/workflows/python-ci.yml a tu
+   repositorio consumidor. Usa un checkout adicional del repositorio
+   The-Nasa/codeguardian-ai en una carpeta engine y fija ref a un SHA
+   revisado. El commit del piloto es `05a1619db7f3c9620f22bde32ee1138f5dc51f8c`.
+2. Conserva los dos checkouts del consumidor. approved apunta al commit base
+   y candidate al SHA del PR. Añade codeguardian.yml a la rama base del
+   consumidor. El workflow lee la política desde approved/codeguardian.yml.
+3. Instala el motor con python -m pip install './engine[review]'. Instala
+   también las dependencias de la aplicación desde candidate. Para
+   medio_curso_app se usa python -m pip install './candidate[dev]'.
+   Si la instalación deja archivos generados, construye desde una copia
+   aparte para mantener candidate limpio.
+4. Revisa un PR interno pequeño y confirma que CodeGuardian Technical
+   genera el artefacto codeguardian-review. La instalación inicial requiere
+   que la política exista en la rama base antes de usarla en el primer PR
+   de prueba. Configura protección de rama después de verificar el check.
+5. Para habilitar Gemini, copia el Markdown del workflow agéntico, adapta
+   branches y forks al repositorio consumidor y regenera el lock con gh-aw.
+   Configura GEMINI_API_KEY en el consumidor. Prueba con un diff sintético:
+   el workflow automático envía los cambios Python elegibles a Gemini.
+
+En medio_curso_app, pytest usa SQLite para las pruebas. La revisión técnica
+puede ejecutarse sin PostgreSQL de producción. El despliegue de la aplicación
+es un workflow separado.
